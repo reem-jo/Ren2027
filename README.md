@@ -1,5 +1,7 @@
 # Ren 2027 — Living Digital Planner
 
+[![checks](https://github.com/reem-jo/Ren2027/actions/workflows/ci.yml/badge.svg)](https://github.com/reem-jo/Ren2027/actions/workflows/ci.yml)
+
 > No predefined path. Just my own algorithm.
 
 A planner that treats the year as a case file. Goals are open cases, each day hands you three clues, and a red thread ties them together as you finish. After a few weeks it starts showing the patterns in how *you* work.
@@ -83,7 +85,8 @@ tests     core tests (Node's runner) and browser tests (Playwright)
 scripts   build and privacy check
 ```
 
-## Credits
+## Credits and use
 
 - Inspired by the 2027 planner by @bysaraaqaysi. The code, artwork and case-file concept here are original.
 - Concept direction and product decisions by Ren. Code written with Claude, Anthropic's AI assistant.
+- This is a personal project, shared so the code can be read. All rights reserved.
