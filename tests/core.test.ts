@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findRules, streak } from '../src/lib/algorithm.ts';
+import {
+  arrange,
+  BOARD,
+  emptyBoard,
+  freeSpot,
+  heightOf,
+  removeItem,
+  toggleThread,
+} from '../src/lib/board.ts';
 import { deriveKey, open, seal } from '../src/lib/crypto.ts';
 import { addDays, dayOfYear, weekOf } from '../src/lib/dates.ts';
 import { freeMinutes, planDay, stageOf, yesterday } from '../src/lib/engine.ts';
 import { toIcs } from '../src/lib/ics.ts';
 import { KINDS } from '../src/lib/library.ts';
-import type { Goal, State } from '../src/lib/types.ts';
-import { emptyDay, toState } from '../src/lib/validate.ts';
+import type { BoardItem, Goal, State } from '../src/lib/types.ts';
+import { emptyDay, toPhotos, toState } from '../src/lib/validate.ts';
 
 const goal = (id: string, kind: string): Goal => ({
   id,
@@ -20,9 +29,6 @@ const goal = (id: string, kind: string): Goal => ({
 });
 const state = (over: Partial<State> = {}): State => ({
   v: 1,
-  name: 'x',
-  voice: 'f',
-  theme: 'case',
   goals: [goal('a', 'portfolio'), goal('b', 'reading'), goal('c', 'fitness')],
   mainGoalId: 'a',
   minutes: 30,
@@ -30,6 +36,7 @@ const state = (over: Partial<State> = {}): State => ({
   reminders: [],
   queue: [],
   days: {},
+  board: emptyBoard(),
   lockAfter: 2,
   ...over,
 });
@@ -157,4 +164,72 @@ test('calendar export hides titles by default and folds long lines', () => {
   assert.ok(hidden.includes('DTSTART:20261228T073000'));
   for (const l of toIcs(r, '2026-12-28', true).split('\r\n'))
     assert.ok(new TextEncoder().encode(l).length <= 75);
+});
+
+const note = (id: string, x = 100, y = 100): BoardItem => ({
+  id,
+  type: 'note',
+  text: id,
+  x,
+  y,
+  w: 200,
+  rot: 0,
+});
+const ids = () => {
+  let n = 0;
+  return () => `t${n++}`;
+};
+
+test('arranging keeps every piece on the board without covering its neighbours', () => {
+  for (const n of [1, 2, 3, 5, 8, 13, 30, 60]) {
+    const board = arrange(
+      { ...emptyBoard(), items: Array.from({ length: n }, (_, i) => note(`n${i}`)) },
+      ids(),
+    );
+    assert.equal(board.items.length, n);
+    assert.equal(board.threads.length, n - 1);
+    for (const [i, a] of board.items.entries()) {
+      assert.ok(a.x >= 0 && a.x <= BOARD.width && a.y >= 0 && a.y + heightOf(a) <= BOARD.height);
+      for (const b of board.items.slice(i + 1)) {
+        const apart =
+          Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 1 ||
+          a.y + heightOf(a) <= b.y + 1 ||
+          b.y + heightOf(b) <= a.y + 1;
+        assert.ok(apart, `${a.id} covers ${b.id} with ${n} pieces`);
+      }
+    }
+  }
+});
+
+test('threads tie, untie, and leave with their piece', () => {
+  const start = { ...emptyBoard(), items: [note('a'), note('b'), note('c')] };
+  const tied = toggleThread(toggleThread(start, 'a', 'b', '1'), 'b', 'c', '2');
+  assert.equal(tied.threads.length, 2);
+  assert.equal(toggleThread(tied, 'b', 'a', '3').threads.length, 1);
+  assert.equal(toggleThread(tied, 'a', 'a', '4').threads.length, 2);
+  assert.equal(removeItem(tied, 'b').threads.length, 0);
+});
+
+test('a new piece goes to the emptier half', () => {
+  assert.ok(freeSpot([note('a', 200, 100)], 200, 160).y > BOARD.height / 2);
+});
+
+test('restore lets only raster pictures and complete threads through', () => {
+  const photos = toPhotos({
+    ok: 'data:image/jpeg;base64,AAAA',
+    svg: 'data:image/svg+xml;base64,AAAA',
+    link: 'https://example.com/a.jpg',
+    n: 1,
+  });
+  assert.deepEqual(Object.keys(photos), ['ok']);
+  const s = toState({
+    ...state(),
+    board: {
+      items: [note('a'), { id: 'b', type: 'odd', x: 1e9 }],
+      threads: [{ id: '1', from: 'a', to: 'gone' }],
+    },
+  });
+  assert.equal(s.board.items[1]?.type, 'note');
+  assert.equal(s.board.items[1]?.x, BOARD.width);
+  assert.equal(s.board.threads.length, 0);
 });

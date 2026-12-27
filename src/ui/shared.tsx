@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Day, State, Theme } from '../lib/types.ts';
+import type { Day, State } from '../lib/types.ts';
 
 export type Edit = (change: (s: State) => void, undoLabel?: string) => void;
 export type EditDay = (change: (d: Day) => void, undoLabel?: string) => void;
@@ -9,58 +9,25 @@ export interface ViewProps {
   today: string;
 }
 
-interface Words {
-  title: string;
-  openIt: string;
-  goals: string;
-  goal: string;
-  steps: string;
-  stepsRest: string;
-  main: string;
-  end: string;
-  closed: string;
-  close: string;
-  week: string;
-  weekTitle: string;
-  notes: string;
-  add: string;
-}
+export const OWNER = 'Ren';
 
-/** The same planner speaks two visual languages. */
-export const WORDS: Record<Theme, Words> = {
-  case: {
-    title: 'ملف القضية',
-    openIt: 'فتح الملف',
-    goals: 'القضايا',
-    goal: 'قضية',
-    steps: 'أدلة',
-    stepsRest: 'اليوم الثلاثة',
-    main: 'القضية الأهم',
-    end: 'حل القضية',
-    closed: 'CASE CLOSED',
-    close: 'إغلاق القضية',
-    week: 'التقرير',
-    weekTitle: 'تقرير الأسبوع',
-    notes: 'ملاحظات التحقيق',
-    add: 'فتح قضية جديدة',
-  },
-  soft: {
-    title: 'أحلام وخطط',
-    openIt: 'فتح الدفتر',
-    goals: 'أهدافي',
-    goal: 'هدف',
-    steps: 'خطوات',
-    stepsRest: 'اليوم الثلاث',
-    main: 'الهدف الأهم',
-    end: 'الوصول للهدف',
-    closed: 'تحقّق',
-    close: 'الهدف تحقّق',
-    week: 'الأسبوع',
-    weekTitle: 'مراجعة الأسبوع',
-    notes: 'ملاحظاتي',
-    add: 'إضافة هدف',
-  },
-};
+/** The case-file vocabulary used across the screens. */
+export const WORDS = {
+  title: 'ملف القضية',
+  openIt: 'فتح الملف',
+  goals: 'القضايا',
+  goal: 'قضية',
+  steps: 'أدلة',
+  stepsRest: 'اليوم الثلاثة',
+  main: 'القضية الأهم',
+  end: 'حل القضية',
+  closed: 'CASE CLOSED',
+  close: 'إغلاق القضية',
+  week: 'التقرير',
+  weekTitle: 'تقرير الأسبوع',
+  notes: 'ملاحظات التحقيق',
+  add: 'فتح قضية جديدة',
+} as const;
 
 export const Heading = ({ strong, rest }: { strong: string; rest?: string }) => (
   <h2 className="heading">

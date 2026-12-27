@@ -39,7 +39,7 @@ export function GoalCards({
             </p>
             {g.closed && (
               <b className="bigstamp" dir="auto">
-                {WORDS[s.theme].closed}
+                {WORDS.closed}
               </b>
             )}
             {onOpen && (
@@ -132,7 +132,7 @@ export function Glance({
 }
 
 export function Goals({ s, edit, today }: ViewProps) {
-  const w = WORDS[s.theme];
+  const w = WORDS;
   const [open, setOpen] = useState(''),
     [kind, setKind] = useState(''),
     [title, setTitle] = useState('');

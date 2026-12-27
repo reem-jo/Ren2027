@@ -1,5 +1,4 @@
 export type Slot = 'morning' | 'noon' | 'evening';
-export type Theme = 'case' | 'soft';
 export type Level = 1 | 2 | 3;
 
 export interface Goal {
@@ -52,11 +51,42 @@ export interface Reminder extends Named {
   time: string;
 }
 
+interface OnBoard {
+  id: string;
+  /** Where the pin is, in board units. The item hangs and turns from its pin. */
+  x: number;
+  y: number;
+  w: number;
+  rot: number; // degrees
+}
+export interface PhotoItem extends OnBoard {
+  type: 'photo';
+  photoId: string; // the picture is stored on its own, see store.ts
+  ratio: number; // height divided by width
+  text: string;
+}
+export interface NoteItem extends OnBoard {
+  type: 'note' | 'label';
+  text: string;
+}
+export interface CaseItem extends OnBoard {
+  type: 'case';
+  goalId: string;
+}
+export type BoardItem = PhotoItem | NoteItem | CaseItem;
+export interface Thread {
+  id: string;
+  from: string;
+  to: string;
+}
+export interface Board {
+  items: BoardItem[]; // later items lie on top
+  threads: Thread[];
+  noir: boolean;
+}
+
 export interface State {
   v: 1;
-  name: string;
-  voice: 'f' | 'm';
-  theme: Theme;
   goals: Goal[];
   mainGoalId: string;
   minutes: number;
@@ -64,5 +94,9 @@ export interface State {
   reminders: Reminder[];
   queue: Step[]; // postponed steps, offered first on the next day
   days: Record<string, Day>;
+  board: Board;
   lockAfter: number; // minutes in the background before locking
 }
+
+/** Photo id to image data URL. */
+export type Photos = Record<string, string>;

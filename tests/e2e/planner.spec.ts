@@ -7,8 +7,6 @@ async function setUp(page: Page, passphrase: string | null) {
   await page.goto('/');
   await page.getByRole('button', { name: 'فتح الملف' }).click();
   const next = page.getByRole('button', { name: 'التالي' });
-  await page.getByLabel('الاسم').fill('Test');
-  await next.click();
   await page.getByRole('button', { name: 'قراءة كتب أكثر' }).click();
   for (let i = 0; i < 6; i++) await next.click();
   if (passphrase) {
@@ -116,4 +114,150 @@ test('it opens offline after the first visit', async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('button', { name: 'فتح الملف' })).toBeVisible();
+});
+
+/** A small real JPEG, made in the browser, with a recognisable comment inside. */
+async function photo(page: Page) {
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 240;
+    const draw = canvas.getContext('2d')!;
+    draw.fillStyle = '#c33';
+    draw.fillRect(0, 0, 320, 240);
+    const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), 'image/jpeg'));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  });
+  const comment = Buffer.from('GPS-31.95-35.91');
+  const segment = Buffer.concat([Buffer.from([0xff, 0xfe, 0, comment.length + 2]), comment]);
+  const buffer = Buffer.concat([Buffer.from(bytes.slice(0, 2)), segment, Buffer.from(bytes.slice(2))]);
+  return { name: 'photo.jpg', mimeType: 'image/jpeg', buffer };
+}
+
+const everything = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<[string, unknown][]>((resolve) => {
+        const request = indexedDB.open('ren-2027');
+        request.onsuccess = () => {
+          const store = request.result.transaction('vault').objectStore('vault');
+          const names = store.getAllKeys();
+          const values = store.getAll();
+          values.onsuccess = () => resolve(names.result.map((n, i) => [String(n), values.result[i]]));
+        };
+      }),
+  );
+
+const openBoard = (page: Page) => page.getByRole('button', { name: 'اللوحة', exact: true }).click();
+const pieces = (page: Page) => page.locator('[data-item]');
+const strings = (page: Page) => page.locator('.strings path:not(.shadow)');
+
+async function addPhotos(page: Page, count: number) {
+  const file = await photo(page);
+  await page.locator('input[type="file"]').setInputFiles(Array(count).fill(file));
+  await expect(page.locator('.picture img')).toHaveCount(count);
+}
+
+test('board photos are stripped of metadata, encrypted, and survive a new passphrase', async ({ page }) => {
+  await setUp(page, PASSPHRASE);
+  await openBoard(page);
+  await addPhotos(page, 2);
+  const shown = await page.locator('.picture img').first().getAttribute('src');
+  expect(Buffer.from(shown!.split(',')[1]!, 'base64').toString('latin1')).not.toContain('GPS-');
+
+  await expect.poll(async () => (await everything(page)).length).toBe(3);
+  for (const [, value] of await everything(page)) expect(value).toMatchObject({ enc: true });
+
+  await page.getByRole('button', { name: 'الإعدادات' }).click();
+  await page.getByRole('button', { name: 'تغيير عبارة المرور' }).click();
+  await page.getByLabel('عبارة المرور').fill(PASSPHRASE);
+  await page.getByRole('button', { name: 'متابعة' }).click();
+  await page.getByLabel('تأكيد العبارة').fill('another passphrase'); // only the second form has this field
+  await page.getByLabel('عبارة المرور').fill('another passphrase');
+  await page.getByRole('button', { name: 'تشفير', exact: true }).click();
+  await expect(page.getByText('تم التشفير.')).toBeVisible();
+
+  await page.reload();
+  await unlock(page, 'another passphrase');
+  await openBoard(page);
+  await expect(page.locator('.picture img')).toHaveCount(2);
+});
+
+test('pieces can be dragged, tied, untied, arranged, deleted and brought back', async ({ page }) => {
+  await setUp(page, null);
+  await openBoard(page);
+  await addPhotos(page, 3);
+
+  const first = pieces(page).first();
+  const before = (await first.boundingBox())!;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 60, before.y + before.height / 2 + 90, { steps: 6 });
+  await page.mouse.up();
+  expect((await first.boundingBox())!.y).toBeGreaterThan(before.y + 60);
+
+  await page.getByRole('button', { name: 'خيط أحمر' }).click();
+  await pieces(page).nth(1).click();
+  await pieces(page).nth(2).click();
+  await expect(strings(page)).toHaveCount(1);
+  await pieces(page).nth(2).click();
+  await pieces(page).nth(1).click();
+  await expect(strings(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'خيط أحمر' }).click();
+
+  await page.getByRole('button', { name: 'ترتيب' }).click();
+  await expect(strings(page)).toHaveCount(2);
+
+  await pieces(page).first().click();
+  await page.getByLabel('النص').fill('دليل');
+  await page.getByRole('button', { name: 'حذف', exact: true }).click();
+  await expect(pieces(page)).toHaveCount(2);
+  await page.getByRole('button', { name: 'تراجع' }).click();
+  await expect(page.locator('.picture img')).toHaveCount(3);
+});
+
+test('a backup carries the board and its photos', async ({ page }) => {
+  await setUp(page, null);
+  await openBoard(page);
+  await addPhotos(page, 1);
+  await page.getByRole('button', { name: 'الإعدادات' }).click();
+  await page.getByRole('button', { name: 'تحميل نسخة' }).click();
+  await page.getByLabel('عبارة المرور').fill(PASSPHRASE);
+  await page.getByLabel('تأكيد العبارة').fill(PASSPHRASE);
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'تشفير وتحميل' }).click();
+  const file = await (await waiting).path();
+  await page.getByLabel('كلمة التأكيد').fill('حذف');
+  await page.getByRole('button', { name: 'مسح نهائي' }).click();
+  await expect(page.getByRole('button', { name: 'فتح الملف' })).toBeVisible();
+
+  await setUp(page, null);
+  await page.getByRole('button', { name: 'الإعدادات' }).click();
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await page.getByLabel('عبارة المرور').fill(PASSPHRASE);
+  await page.getByRole('button', { name: 'استبدال واستعادة' }).click();
+  await expect(page.getByText('رجعت النسخة.')).toBeVisible();
+  await openBoard(page);
+  await expect(page.locator('.picture img')).toHaveCount(1);
+});
+
+test('a deleted photo is gone from the device after the next opening', async ({ page }) => {
+  await setUp(page, null);
+  await openBoard(page);
+  await addPhotos(page, 1);
+  await pieces(page).first().click();
+  await page.getByRole('button', { name: 'حذف', exact: true }).click();
+  await expect(pieces(page)).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect.poll(async () => (await everything(page)).map(([name]) => name)).toEqual(['state']);
+});
+
+test('the cover button closes the file and keeps what was typed', async ({ page }) => {
+  await setUp(page, null);
+  await note(page).fill(NOTE);
+  await page.getByRole('button', { name: 'الغلاف' }).click();
+  await expect(page.locator('.pin')).toHaveCount(0);
+  await page.getByRole('button', { name: 'فتح الملف' }).click();
+  await expect(note(page)).toHaveValue(NOTE);
 });

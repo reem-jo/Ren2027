@@ -7,7 +7,7 @@ import { WORDS, type ViewProps } from './shared.tsx';
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 export function Week({ s, today, setDate }: ViewProps & { setDate: (d: string) => void }) {
-  const w = WORDS[s.theme];
+  const w = WORDS;
   const [at, setAt] = useState(today);
   const week = weekOf(at);
   const steps = week.flatMap((d) => (s.days[d]?.steps ?? []).map((x) => ({ ...x, d })));

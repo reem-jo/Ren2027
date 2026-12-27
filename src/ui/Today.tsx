@@ -1,7 +1,7 @@
 import { completion } from '../lib/algorithm.ts';
 import { dayName, dayOfYear, daysBetween, longDate } from '../lib/dates.ts';
 import { LINES } from '../lib/library.ts';
-import { Ring } from './shared.tsx';
+import { OWNER, Ring } from './shared.tsx';
 import { Clues } from './today/Clues.tsx';
 import { Habits } from './today/Habits.tsx';
 import { Notes } from './today/Notes.tsx';
@@ -20,7 +20,7 @@ export function Today({ setDate, ...day }: DayProps & { setDate: (d: string) => 
       ? 'صفحة سابقة، والتعديل عليها مفتوح'
       : date > today
         ? 'صفحة جاية'
-        : `${now < 720 ? 'صباح الخير' : 'مساء الخير'}، ${s.name}`;
+        : `${now < 720 ? 'صباح الخير' : 'مساء الخير'}، ${OWNER}`;
 
   return (
     <>

@@ -63,16 +63,21 @@ export async function seal(value: unknown, k: VaultKey): Promise<Sealed> {
   };
 }
 
+/** Opens something sealed with a key that is already at hand. */
+export async function unseal(box: Sealed, k: VaultKey): Promise<unknown> {
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: fromB64(box.iv) },
+    k.key,
+    fromB64(box.data),
+  );
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
 export async function open(box: Sealed, passphrase: string): Promise<{ value: unknown; key: VaultKey }> {
   // The file is untrusted: refuse parameters that would freeze the device.
   if (!Number.isInteger(box.iter) || box.iter < 1 || box.iter > MAX_ITERATIONS) throw new Error('bad-file');
   const key = await deriveKey(passphrase, fromB64(box.salt), box.iter);
-  const plain = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: fromB64(box.iv) },
-    key.key,
-    fromB64(box.data),
-  );
-  return { value: JSON.parse(new TextDecoder().decode(plain)), key };
+  return { value: await unseal(box, key), key };
 }
 
 export const isSealed = (x: unknown): x is Sealed =>

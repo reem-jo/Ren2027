@@ -10,7 +10,7 @@ const SLOT: Record<Slot, string> = { morning: 'صباحًا', noon: 'ظهرًا'
 /** The three daily steps, tied together by the red thread. */
 export function Clues(props: DayProps) {
   const { s, d, date, today } = props;
-  const w = WORDS[s.theme];
+  const w = WORDS;
   const complete = completion(d) === 1;
   const hasOpenGoal = s.goals.some((g) => !g.closed);
   const emptyText =

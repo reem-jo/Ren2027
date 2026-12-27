@@ -1,16 +1,7 @@
 import type { ReactNode } from 'react';
-import type { State } from '../lib/types.ts';
 import { WORDS } from './shared.tsx';
 
-export function Cover({
-  state,
-  opening,
-  children,
-}: {
-  state: State | null;
-  opening: boolean;
-  children: ReactNode;
-}) {
+export function Cover({ opening, children }: { opening: boolean; children: ReactNode }) {
   return (
     <main className={`desk cover ${opening ? 'opening' : ''}`}>
       <div className="folder">
@@ -22,8 +13,7 @@ export function Cover({
           <h1 dir="ltr">
             Ren<b>2027</b>
           </h1>
-          <p>{WORDS[state?.theme ?? 'case'].title}</p>
-          {state && <p className="owner">{state.name}</p>}
+          <p>{WORDS.title}</p>
           <span className="coverstamp" dir="ltr">
             PRIVATE
           </span>

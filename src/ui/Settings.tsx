@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import type { State } from '../lib/types.ts';
+import type { Photos, State } from '../lib/types.ts';
 import { Backup } from './settings/Backup.tsx';
 import { Habits } from './settings/Habits.tsx';
-import { Look } from './settings/Look.tsx';
+import { DailyTime } from './settings/DailyTime.tsx';
 import { Privacy } from './settings/Privacy.tsx';
 import { Reminders } from './settings/Reminders.tsx';
 import type { ViewProps } from './shared.tsx';
 
 interface Props extends ViewProps {
   onLock: () => void;
-  onReplace: (s: State) => Promise<void>;
+  onReplace: (s: State, photos: Photos) => Promise<void>;
   onWipe: () => void;
 }
 
@@ -19,8 +19,8 @@ export function Settings({ onLock, onReplace, onWipe, ...view }: Props) {
   const [typed, setTyped] = useState('');
   return (
     <>
-      <h1>على ذوقك</h1>
-      <Look {...view} />
+      <h1>الإعدادات</h1>
+      <DailyTime {...view} />
       <Privacy {...view} onLock={onLock} />
       <Backup {...view} onReplace={onReplace} />
       <Habits {...view} />

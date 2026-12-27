@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { emptyBoard } from '../lib/board.ts';
 import { uid } from '../lib/engine.ts';
 import { HABITS, KINDS, REMINDERS } from '../lib/library.ts';
 import type { Goal, State } from '../lib/types.ts';
-import { Field, PassphraseForm } from './shared.tsx';
+import { Field, OWNER, PassphraseForm } from './shared.tsx';
 
 const MINUTES: [number, string][] = [
   [15, '15 دقيقة'],
@@ -23,8 +24,6 @@ export function Interview({
   onDone: (s: State, passphrase: string | null) => Promise<void>;
 }) {
   const [page, setPage] = useState(0);
-  const [name, setName] = useState('');
-  const [voice, setVoice] = useState<'f' | 'm'>('f');
   const [goals, setGoals] = useState<Goal[]>([]);
   const [own, setOwn] = useState('');
   const [minutes, setMinutes] = useState(30);
@@ -49,9 +48,6 @@ export function Interview({
     await onDone(
       {
         v: 1,
-        name: name.trim(),
-        voice,
-        theme: 'case',
         goals,
         mainGoalId: goals.some((g) => g.id === main) ? main : goals[0]!.id,
         minutes,
@@ -63,6 +59,7 @@ export function Interview({
         })),
         queue: [],
         days: {},
+        board: emptyBoard(),
         lockAfter: 2,
       },
       pass,
@@ -71,27 +68,7 @@ export function Interview({
 
   const pages = [
     {
-      title: 'أهلًا! خلينا نفتح ملف 2027',
-      sub: 'بتاخذ دقيقتين. شو الاسم اللي بنكتبه على الملف؟',
-      ok: name.trim() !== '',
-      body: (
-        <>
-          <Field label="الاسم">
-            <input value={name} maxLength={40} dir="auto" onChange={(e) => setName(e.target.value)} />
-          </Field>
-          <div className="chips" role="group" aria-label="صيغة المخاطبة">
-            <button type="button" aria-pressed={voice === 'f'} onClick={() => setVoice('f')}>
-              خاطبني بالمؤنث
-            </button>
-            <button type="button" aria-pressed={voice === 'm'} onClick={() => setVoice('m')}>
-              خاطبني بالمذكر
-            </button>
-          </div>
-        </>
-      ),
-    },
-    {
-      title: 'شو أهدافك لسنة 2027؟',
+      title: `أهلًا ${OWNER}! شو أهدافك لسنة 2027؟`,
       sub: `لحد 5 أهداف، وبتتغير بأي وقت. تم اختيار ${goals.length} من 5.`,
       ok: goals.length > 0,
       body: (

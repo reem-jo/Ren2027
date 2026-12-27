@@ -4,6 +4,7 @@ import { usePlanner } from '../hooks/usePlanner.ts';
 import { addDays } from '../lib/dates.ts';
 import { hasLock } from '../lib/store.ts';
 import { emptyDay } from '../lib/validate.ts';
+import { Board } from './board/Board.tsx';
 import { Cover, Notice } from './Cover.tsx';
 import { Glance, GoalCards, Goals } from './Goals.tsx';
 import { Interview } from './Interview.tsx';
@@ -13,7 +14,7 @@ import { Today } from './Today.tsx';
 import { Algorithm, Week } from './Week.tsx';
 
 declare const __DEMO__: boolean;
-type Tab = 'today' | 'goals' | 'week' | 'algo' | 'more';
+type Tab = 'today' | 'goals' | 'board' | 'week' | 'algo' | 'more';
 
 const COVER_TIME = 850; // matches the cover's CSS transition
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,9 +33,6 @@ export function App() {
   useEffect(() => {
     if (status === 'locked') setCover('closed');
   }, [status]);
-  useEffect(() => {
-    if (state) document.documentElement.dataset.theme = state.theme;
-  }, [state?.theme]);
 
   const openCover = () => {
     setCover('opening');
@@ -44,6 +42,12 @@ export function App() {
     setTurn(d < date ? 'prev' : 'next');
     setPicked(d === today ? null : d);
     setTab('today');
+    window.scrollTo(0, 0);
+  };
+  const closeCover = () => {
+    setCover('closed');
+    setTab('today');
+    setPicked(null);
     window.scrollTo(0, 0);
   };
   const openTab = (t: Tab) => {
@@ -70,7 +74,7 @@ export function App() {
 
   if (!state || cover !== 'open') {
     return (
-      <Cover state={state} opening={cover === 'opening'}>
+      <Cover opening={cover === 'opening'}>
         {status === 'locked' ? (
           <div className="unlock">
             <PassphraseForm
@@ -88,18 +92,18 @@ export function App() {
           </div>
         ) : (
           <button type="button" className="primary openit" onClick={openCover}>
-            {WORDS[state?.theme ?? 'case'].openIt}
+            {WORDS.openIt}
           </button>
         )}
       </Cover>
     );
   }
 
-  const w = WORDS[state.theme];
   const tabs: [Tab, string][] = [
     ['today', 'اليوم'],
-    ['goals', w.goals],
-    ['week', w.week],
+    ['goals', WORDS.goals],
+    ['board', 'اللوحة'],
+    ['week', WORDS.week],
     ['algo', 'خوارزميتي'],
     ['more', 'الإعدادات'],
   ];
@@ -115,7 +119,10 @@ export function App() {
   return (
     <main className="desk book">
       {__DEMO__ && <p className="demo">نسخة تجريبية ببيانات وهمية، وما بتحفظ إشي.</p>}
-      <nav className="tabs" aria-label="أقسام الدفتر">
+      <nav className="tabs" aria-label="أقسام الملف">
+        <button type="button" className="to-cover" onClick={closeCover}>
+          الغلاف
+        </button>
         {tabs.map(([id, label]) => (
           <button
             type="button"
@@ -128,68 +135,75 @@ export function App() {
           </button>
         ))}
       </nav>
-      <aside className="paper side">
-        <p className="title" dir="ltr">
-          Ren <b>2027</b>
-        </p>
-        <Heading strong={w.goals} />
-        <GoalCards s={state} today={today} />
-        <Glance s={state} today={today} setDate={setDate} />
-      </aside>
-      <section
-        className="paper"
-        onTouchStart={(e) => {
-          const t = e.touches[0];
-          const typing = (e.target as HTMLElement).closest('input, textarea, select');
-          touch.current = t && tab === 'today' && !typing ? { x: t.clientX, y: t.clientY } : null;
-        }}
-        onTouchEnd={(e) => {
-          const from = touch.current,
-            t = e.changedTouches[0];
-          if (!from || !t) return;
-          const dx = t.clientX - from.x;
-          // An Arabic book turns forward when the page is pulled to the right.
-          if (Math.abs(dx) > 80 && Math.abs(t.clientY - from.y) < 50) setDate(addDays(date, dx > 0 ? 1 : -1));
-        }}
-      >
-        <div className="spiral" aria-hidden="true" />
-        <span className="ribbon" aria-hidden="true" />
-        <div key={`${tab}-${date}`} className={`page ${turn}`}>
-          {tab === 'today' && (
-            <Today
-              {...view}
-              d={state.days[date] ?? emptyDay()}
-              editDay={editDay}
-              date={date}
-              setDate={setDate}
-              now={now}
-            />
-          )}
-          {tab === 'goals' && <Goals {...view} />}
-          {tab === 'goals' && (
-            <div className="only-small">
-              <Glance s={state} today={today} setDate={setDate} />
+      {tab === 'board' ? (
+        <Board {...view} />
+      ) : (
+        <>
+          <aside className="paper side">
+            <p className="title" dir="ltr">
+              Ren <b>2027</b>
+            </p>
+            <Heading strong={WORDS.goals} />
+            <GoalCards s={state} today={today} />
+            <Glance s={state} today={today} setDate={setDate} />
+          </aside>
+          <section
+            className="paper"
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              const typing = (e.target as HTMLElement).closest('input, textarea, select');
+              touch.current = t && tab === 'today' && !typing ? { x: t.clientX, y: t.clientY } : null;
+            }}
+            onTouchEnd={(e) => {
+              const from = touch.current,
+                t = e.changedTouches[0];
+              if (!from || !t) return;
+              const dx = t.clientX - from.x;
+              // An Arabic book turns forward when the page is pulled to the right.
+              if (Math.abs(dx) > 80 && Math.abs(t.clientY - from.y) < 50)
+                setDate(addDays(date, dx > 0 ? 1 : -1));
+            }}
+          >
+            <div className="spiral" aria-hidden="true" />
+            <span className="ribbon" aria-hidden="true" />
+            <div key={`${tab}-${date}`} className={`page ${turn}`}>
+              {tab === 'today' && (
+                <Today
+                  {...view}
+                  d={state.days[date] ?? emptyDay()}
+                  editDay={editDay}
+                  date={date}
+                  setDate={setDate}
+                  now={now}
+                />
+              )}
+              {tab === 'goals' && <Goals {...view} />}
+              {tab === 'goals' && (
+                <div className="only-small">
+                  <Glance s={state} today={today} setDate={setDate} />
+                </div>
+              )}
+              {tab === 'week' && <Week {...view} setDate={setDate} />}
+              {tab === 'algo' && <Algorithm {...view} />}
+              {tab === 'more' && (
+                <Settings
+                  {...view}
+                  onLock={() => void planner.lock()}
+                  onReplace={planner.replace}
+                  onWipe={() => void planner.wipe()}
+                />
+              )}
             </div>
-          )}
-          {tab === 'week' && <Week {...view} setDate={setDate} />}
-          {tab === 'algo' && <Algorithm {...view} />}
-          {tab === 'more' && (
-            <Settings
-              {...view}
-              onLock={() => void planner.lock()}
-              onReplace={planner.replace}
-              onWipe={() => void planner.wipe()}
-            />
-          )}
-        </div>
-      </section>
-      {!__DEMO__ && (
+          </section>
+        </>
+      )}
+      {!__DEMO__ && (tab !== 'board' || saving === 'failed') && (
         <p className={`status ${saving}`} role="status">
           {statusText}
         </p>
       )}
       {undo && (
-        <div className="toast" role="status">
+        <div className={`toast ${tab === 'board' ? 'above' : ''}`} role="status">
           <span>{undo.text}</span>
           <button type="button" onClick={undo.run}>
             تراجع

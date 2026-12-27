@@ -3,8 +3,8 @@ import { PROMPTS } from '../../lib/library.ts';
 import { Draft, Heading, WORDS } from '../shared.tsx';
 import type { DayProps } from './types.ts';
 
-export function Notes({ s, d, editDay, date }: DayProps) {
-  const label = WORDS[s.theme].notes;
+export function Notes({ d, editDay, date }: DayProps) {
+  const label = WORDS.notes;
   const page = dayOfYear(date);
   return (
     <>
@@ -27,7 +27,7 @@ export function Notes({ s, d, editDay, date }: DayProps) {
         multiline
         rows={2}
         aria-label="امتنان اليوم"
-        placeholder={s.voice === 'f' ? 'ممتنّة اليوم لـ…' : 'ممتنّ اليوم لـ…'}
+        placeholder="ممتنّة اليوم لـ…"
         maxLength={5000}
         value={d.gratitude}
         onSave={(v) =>

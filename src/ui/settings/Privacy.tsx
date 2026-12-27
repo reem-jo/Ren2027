@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { photoIds } from '../../lib/board.ts';
 import { hasLock, setPassphrase, verify } from '../../lib/store.ts';
 import { Field, PassphraseForm, type ViewProps } from '../shared.tsx';
 
@@ -92,7 +93,7 @@ export function Privacy({ s, edit, onLock }: ViewProps & { onLock: () => void })
             key={panel}
             action="تشفير"
             onSubmit={async (p) => {
-              await setPassphrase(p, s);
+              await setPassphrase(p, s, photoIds(s.board));
               finish(true, 'تم التشفير. نسخة احتياطية جديدة هلأ بتكون فكرة منيحة.');
             }}
           />
@@ -107,7 +108,7 @@ export function Privacy({ s, edit, onLock }: ViewProps & { onLock: () => void })
             action="إلغاء القفل"
             onSubmit={async (p) => {
               if (!(await verify(p))) return WRONG;
-              await setPassphrase(null, s);
+              await setPassphrase(null, s, photoIds(s.board));
               finish(false, 'انلغى القفل.');
             }}
           />

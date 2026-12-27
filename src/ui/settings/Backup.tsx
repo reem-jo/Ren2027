@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react';
 import { deriveKey, isSealed, open, seal, type Sealed } from '../../lib/crypto.ts';
-import type { State } from '../../lib/types.ts';
-import { toState } from '../../lib/validate.ts';
+import type { Photos, State } from '../../lib/types.ts';
+import { photoIds } from '../../lib/board.ts';
+import { loadPhotos } from '../../lib/store.ts';
+import { toPhotos, toState } from '../../lib/validate.ts';
 import { download, PassphraseForm, type ViewProps } from '../shared.tsx';
 
-const MAX_FILE = 20_000_000;
+const MAX_FILE = 150_000_000;
 
-export function Backup({ s, today, onReplace }: ViewProps & { onReplace: (s: State) => Promise<void> }) {
+export function Backup({
+  s,
+  today,
+  onReplace,
+}: ViewProps & { onReplace: (s: State, photos: Photos) => Promise<void> }) {
   const [saving, setSaving] = useState(false);
   const [restoring, setRestoring] = useState<Sealed | null>(null);
   const [message, setMessage] = useState('');
@@ -27,20 +33,23 @@ export function Backup({ s, today, onReplace }: ViewProps & { onReplace: (s: Sta
   };
 
   const backUp = async (passphrase: string) => {
-    const box = await seal(s, await deriveKey(passphrase));
+    const photos = await loadPhotos(photoIds(s.board));
+    const box = await seal({ state: s, photos }, await deriveKey(passphrase));
     download(`ren-2027-${today}.backup.json`, JSON.stringify(box), 'application/json');
     setSaving(false);
     setMessage('انحفظت النسخة بمجلد التنزيلات.');
   };
 
   const restore = async (box: Sealed, passphrase: string) => {
-    let next: State;
+    let next: State, photos: Photos;
     try {
-      next = toState((await open(box, passphrase)).value);
+      const content = (await open(box, passphrase)).value as { state?: unknown; photos?: unknown } | null;
+      next = toState(content?.state);
+      photos = toPhotos(content?.photos);
     } catch {
       return 'العبارة غلط أو الملف تالف. ما تغيّر إشي.';
     }
-    await onReplace(next);
+    await onReplace(next, photos);
     setRestoring(null);
     setMessage('رجعت النسخة.');
   };
@@ -50,7 +59,7 @@ export function Backup({ s, today, onReplace }: ViewProps & { onReplace: (s: Sta
       <h3>النسخة الاحتياطية</h3>
       <p className="muted">
         البيانات موجودة على هالجهاز فقط. إذا ضاع التلفون أو انمسحت بيانات المتصفح، النسخة هي الطريقة الوحيدة
-        للرجوع. الملف دايمًا مشفّر.
+        للرجوع. الملف دايمًا مشفّر، وفيه صور اللوحة كمان.
       </p>
       {message && (
         <p className="advice" role="status">

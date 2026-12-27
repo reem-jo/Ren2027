@@ -1,4 +1,17 @@
-import type { Day, Goal, Named, PlanEvent, Reminder, Slot, State, Step } from './types.ts';
+import { BOARD } from './board.ts';
+import type {
+  Board,
+  BoardItem,
+  Day,
+  Goal,
+  Named,
+  Photos,
+  PlanEvent,
+  Reminder,
+  Slot,
+  State,
+  Step,
+} from './types.ts';
 
 /**
  * Rebuilds a State field by field from untrusted input (a restored backup).
@@ -76,18 +89,62 @@ const day = (o: Obj): Day => ({
   gratitude: str(o.gratitude, 5000),
 });
 
+function boardItem(o: Obj): BoardItem {
+  const at = {
+    id: str(o.id, 40),
+    x: num(o.x, 0, BOARD.width),
+    y: num(o.y, 0, BOARD.height),
+    w: num(o.w, BOARD.minItem, BOARD.maxItem, 220),
+    rot: num(o.rot, -180, 180, 0),
+  };
+  if (o.type === 'photo')
+    return {
+      ...at,
+      type: 'photo',
+      photoId: str(o.photoId, 40),
+      ratio: num(o.ratio, 0.2, 5, 1),
+      text: str(o.text, 80),
+    };
+  if (o.type === 'case') return { ...at, type: 'case', goalId: str(o.goalId, 40) };
+  return { ...at, type: o.type === 'label' ? 'label' : 'note', text: str(o.text, 300) };
+}
+
+function board(o: Obj): Board {
+  const items = list(o.items, boardItem, BOARD.maxItems);
+  const ids = new Set(items.map((i) => i.id));
+  const threads = list(
+    o.threads,
+    (t) => ({ id: str(t.id, 40), from: str(t.from, 40), to: str(t.to, 40) }),
+    200,
+  );
+  return {
+    items,
+    threads: threads.filter((t) => t.from !== t.to && ids.has(t.from) && ids.has(t.to)),
+    noir: o.noir === true,
+  };
+}
+
+const PICTURE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+const MAX_PICTURE = 3_000_000;
+
+/** Pictures from a restored backup. Only plain raster images are let through. */
+export function toPhotos(input: unknown): Photos {
+  const good = Object.entries(obj(input)).filter(
+    (e): e is [string, string] =>
+      typeof e[1] === 'string' && e[1].length <= MAX_PICTURE && PICTURE.test(e[1]),
+  );
+  return Object.fromEntries(good.slice(0, BOARD.maxItems));
+}
+
 export function toState(input: unknown): State {
   const o = obj(input);
-  if (o.v !== 1 || typeof o.name !== 'string' || !Array.isArray(o.goals)) throw new Error('bad-file');
+  if (o.v !== 1 || !Array.isArray(o.goals)) throw new Error('bad-file');
   const goals = list(o.goals, goal, 20);
   const days: Record<string, Day> = {};
   for (const [k, v] of Object.entries(obj(o.days))) if (DATE.test(k)) days[k] = day(obj(v));
   const main = str(o.mainGoalId, 40);
   return {
     v: 1,
-    name: str(o.name, 40),
-    voice: o.voice === 'm' ? 'm' : 'f',
-    theme: o.theme === 'soft' ? 'soft' : 'case',
     goals,
     mainGoalId: goals.some((g) => g.id === main) ? main : (goals[0]?.id ?? ''),
     minutes: num(o.minutes, 15, 999, 30),
@@ -95,6 +152,7 @@ export function toState(input: unknown): State {
     reminders: list(o.reminders, reminder, 40),
     queue: list(o.queue, step, 30),
     days,
+    board: board(obj(o.board)),
     lockAfter: num(o.lockAfter, 0, 60, 2),
   };
 }

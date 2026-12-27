@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { demoState } from '../demo.ts';
+import { demoPhotos, demoState } from '../demo.ts';
+import { photoIds } from '../lib/board.ts';
 import { iso } from '../lib/dates.ts';
 import { planDay } from '../lib/engine.ts';
-import { erase, forgetKey, hasLock, load, save, setPassphrase, unlock as openVault } from '../lib/store.ts';
-import type { State } from '../lib/types.ts';
+import {
+  erase,
+  forgetKey,
+  hasLock,
+  load,
+  replaceAll,
+  save,
+  setPassphrase,
+  sweepPhotos,
+  unlock as openVault,
+} from '../lib/store.ts';
+import type { Photos, State } from '../lib/types.ts';
 import { emptyDay } from '../lib/validate.ts';
 
 declare const __DEMO__: boolean;
@@ -32,6 +43,15 @@ export function usePlanner(today: string) {
     setState(s);
     setStatus('open');
   }, []);
+
+  /** First look at stored data. Photos deleted last time are past undoing, so they go now. */
+  const showStored = useCallback(
+    (s: State) => {
+      show(s);
+      void sweepPhotos(photoIds(s.board)).catch(() => undefined);
+    },
+    [show],
+  );
 
   const flush = useCallback(async () => {
     window.dispatchEvent(new Event('ren-flush')); // open text fields hand over what was typed
@@ -76,6 +96,7 @@ export function usePlanner(today: string) {
 
   const lock = useCallback(async () => {
     if (!(await flush())) return; // never drop work that could not be saved
+    if (current.current) await sweepPhotos(photoIds(current.current.board)).catch(() => undefined);
     forgetKey();
     current.current = null;
     setState(null);
@@ -84,15 +105,19 @@ export function usePlanner(today: string) {
   }, [flush]);
 
   const start = useCallback(async () => {
-    if (__DEMO__) return show(demoState(iso(new Date())));
+    if (__DEMO__) {
+      const demo = demoState(iso(new Date()));
+      await replaceAll(demo, demoPhotos());
+      return show(demo);
+    }
     try {
       const found = await load();
-      if (found.kind === 'open') show(found.state);
+      if (found.kind === 'open') showStored(found.state);
       else setStatus(found.kind);
     } catch {
       setStatus('broken');
     }
-  }, [show]);
+  }, [show, showStored]);
 
   // One tab owns the data. A second one would overwrite the first one's changes.
   useEffect(() => {
@@ -170,17 +195,18 @@ export function usePlanner(today: string) {
       },
     },
     /** Rejects when the passphrase is wrong. */
-    unlock: async (passphrase: string) => show(await openVault(passphrase)),
+    unlock: async (passphrase: string) => showStored(await openVault(passphrase)),
     create: async (s: State, passphrase: string | null) => {
-      if (passphrase) await setPassphrase(passphrase, s);
+      if (passphrase) await setPassphrase(passphrase, s, []);
       else await save(s);
       void navigator.storage?.persist?.(); // ask the browser not to evict the data
       show(s);
     },
-    replace: async (s: State) => {
+    replace: async (s: State, photos: Photos) => {
       clearTimeout(timer.current);
-      await save(s);
+      await replaceAll(s, photos);
       setSaving('saved');
+      setUndo(null);
       show(s);
     },
     wipe: async () => {
