@@ -63,11 +63,37 @@ test('a day survives a reload, encrypted, and opens only with the right passphra
   await expect(page.locator('.pin[aria-checked="true"]')).toHaveCount(1);
 });
 
-test('a second tab cannot open the same data', async ({ page, context }) => {
+test('the window opened last takes over, and nothing typed in the first is lost', async ({
+  page,
+  context,
+}) => {
   await setUp(page, null);
+  await note(page).fill(NOTE);
   const second = await context.newPage();
   await second.goto('/');
-  await expect(second.getByText('الملف مفتوح بتبويب ثاني')).toBeVisible();
+  await second.getByRole('button', { name: 'فتح الملف' }).click();
+  await expect(note(second)).toHaveValue(NOTE);
+  await expect(page.getByText('الملف انفتح بمكان ثاني')).toBeVisible();
+  await expect(note(page)).toHaveCount(0);
+
+  await second.locator('.pin').first().click();
+  await page.getByRole('button', { name: 'متابعة من هون' }).click();
+  await page.getByRole('button', { name: 'فتح الملف' }).click();
+  await expect(page.locator('.pin[aria-checked="true"]')).toHaveCount(1);
+  await expect(second.getByText('الملف انفتح بمكان ثاني')).toBeVisible();
+});
+
+test('a window that was asleep cannot overwrite newer data', async ({ page, context }) => {
+  await setUp(page, null);
+  // Another window claimed the planner while this one was not running.
+  await page.evaluate(() => localStorage.setItem('ren-owner', 'another-window'));
+  await note(page).fill('OLD');
+  await note(page).blur();
+  await expect(page.locator('.status.failed')).toBeVisible();
+  const second = await context.newPage();
+  await second.goto('/');
+  await second.getByRole('button', { name: 'فتح الملف' }).click();
+  await expect(note(second)).toHaveValue('');
 });
 
 test('a backup is encrypted and restores after a full wipe', async ({ page }) => {
@@ -260,4 +286,14 @@ test('the cover button closes the file and keeps what was typed', async ({ page 
   await expect(page.locator('.pin')).toHaveCount(0);
   await page.getByRole('button', { name: 'فتح الملف' }).click();
   await expect(note(page)).toHaveValue(NOTE);
+});
+
+test('a sleeping window that does not answer cannot keep the planner closed', async ({ page, context }) => {
+  // Holds the lock and never replies, like a browser tab frozen by the phone.
+  await page.goto('/manifest.webmanifest');
+  await page.evaluate(() => {
+    void navigator.locks.request('ren-2027', () => new Promise(() => {})).catch(() => undefined);
+  });
+  const app = await context.newPage();
+  await setUp(app, null);
 });

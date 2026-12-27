@@ -4,6 +4,7 @@ import { photoIds } from '../lib/board.ts';
 import { iso } from '../lib/dates.ts';
 import { planDay } from '../lib/engine.ts';
 import {
+  claim,
   erase,
   forgetKey,
   hasLock,
@@ -26,6 +27,8 @@ interface Undo {
   before: State;
 }
 
+const LOCK = 'ren-2027';
+const HAND_OVER_TIME = 1500;
 const SAVE_DELAY = 250;
 const UNDO_TIME = 6000;
 
@@ -119,27 +122,68 @@ export function usePlanner(today: string) {
     }
   }, [show, showStored]);
 
-  // One tab owns the data. A second one would overwrite the first one's changes.
+  /** Clears the planner from this window after another one has taken over. */
+  const stepAside = useCallback(() => {
+    clearTimeout(timer.current);
+    forgetKey();
+    current.current = null;
+    setState(null);
+    setUndo(null);
+    setStatus('other-tab');
+  }, []);
+
+  // One window owns the data, and the one opened last wins. On a phone the installed app and
+  // a forgotten browser tab are two windows, so the old one saves and hands over by itself.
   useEffect(() => {
-    if (__DEMO__ || !navigator.locks) {
+    if (__DEMO__) {
       void start();
       return;
     }
+    if (!navigator.locks) {
+      claim();
+      void start();
+      return;
+    }
+    let owning = false;
+    let closed = false;
     let release = () => {};
-    let cancelled = false;
-    void navigator.locks.request('ren-2027', { ifAvailable: true }, async (held) => {
-      if (cancelled) return;
-      if (!held) return setStatus('other-tab');
+    const channel = new BroadcastChannel(LOCK);
+    channel.onmessage = async () => {
+      if (!owning) return;
+      await flush();
+      stepAside();
+      release();
+    };
+    const own = async () => {
+      if (closed) return;
+      owning = true;
+      claim();
       void start();
       await new Promise<void>((done) => {
         release = done;
       });
+      owning = false;
+    };
+    const take = async () => {
+      channel.postMessage('hand-over');
+      try {
+        await navigator.locks.request(LOCK, { signal: AbortSignal.timeout(HAND_OVER_TIME) }, own);
+      } catch {
+        // No answer: the other window is asleep. It saved when it went to the background.
+        if (!owning && !closed) await navigator.locks.request(LOCK, { steal: true }, own);
+        else throw new Error('taken');
+      }
+    };
+    take().catch(() => {
+      owning = false;
+      if (!closed) stepAside();
     });
     return () => {
-      cancelled = true;
+      closed = true;
       release();
+      channel.close();
     };
-  }, [start]);
+  }, [start, flush, stepAside]);
 
   // Save when the app goes to the background, then lock once the chosen time has passed.
   useEffect(() => {

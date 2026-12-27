@@ -25,11 +25,22 @@ const db = () =>
     request.onerror = () => reject(request.error);
   });
 
+/**
+ * Only the window that opened the planner last may write. The mark is shared by
+ * every window, so one that was asleep in the background cannot wake up later
+ * and put old data on top of new.
+ */
+const OWNER_MARK = 'ren-owner';
+const me = crypto.randomUUID();
+export const claim = () => localStorage.setItem(OWNER_MARK, me);
+const isOwner = () => localStorage.getItem(OWNER_MARK) === me;
+
 /** Runs one transaction and resolves only once it is committed. */
 async function run<T>(
   mode: IDBTransactionMode,
   work: (store: IDBObjectStore) => IDBRequest<T> | void,
 ): Promise<T> {
+  if (mode === 'readwrite' && !isOwner()) throw new Error('not-owner');
   const database = await db();
   try {
     return await new Promise<T>((resolve, reject) => {

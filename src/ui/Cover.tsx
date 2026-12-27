@@ -30,14 +30,22 @@ export function Cover({ opening, children }: { opening: boolean; children: React
   );
 }
 
-export function Notice({ title, text }: { title: string; text: string }) {
+export function Notice({
+  title,
+  text,
+  action = 'إعادة المحاولة',
+}: {
+  title: string;
+  text: string;
+  action?: string;
+}) {
   return (
     <main className="desk">
       <section className="paper interview">
         <h1>{title}</h1>
         <p>{text}</p>
         <button type="button" className="primary" onClick={() => location.reload()}>
-          إعادة المحاولة
+          {action}
         </button>
       </section>
     </main>

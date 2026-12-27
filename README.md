@@ -71,7 +71,7 @@ Every push to `main` is built and published by Cloudflare, using `wrangler.jsonc
 - **Two runtime dependencies**, React and React DOM. Less outside code means less to trust.
 - **No external fonts.** Loading them would tell another company each time the planner opens.
 - **Photos are stored one by one**, so typing a note never rewrites the pictures.
-- **One tab at a time**, through Web Locks, so two tabs cannot overwrite each other.
+- **One window at a time.** The window opened last takes over; the other saves, clears itself and steps aside, so two windows cannot overwrite each other.
 
 ## Structure
 
