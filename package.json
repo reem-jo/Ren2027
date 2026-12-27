@@ -1,0 +1,33 @@
+{
+  "name": "ren-2027",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A living digital planner that keeps your year on your own device.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/build.mjs --serve",
+    "build": "node scripts/build.mjs",
+    "demo": "node scripts/build.mjs --demo",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "check:privacy": "node scripts/check-privacy.mjs",
+    "test:e2e": "playwright test",
+    "format": "prettier --write src tests scripts"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^6.0.0",
+    "prettier": "^3.0.0"
+  }
+}

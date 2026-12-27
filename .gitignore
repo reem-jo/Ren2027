@@ -1,0 +1,13 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+# personal data must never reach the repository
+*.backup.json
+*.ics
+/private
+*.log
+.DS_Store
+test-results
+playwright-report
