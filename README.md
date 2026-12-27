@@ -63,6 +63,8 @@ npm run build      # dist/app, ready for any static host with HTTPS
 npm run demo       # dist/demo, one file with invented data
 ```
 
+Every push to `main` is built and published by Cloudflare, using `wrangler.jsonc`.
+
 ## Decisions
 
 - **Local first.** A diary should not need a server. Sync can come later, encrypted, and only if chosen.

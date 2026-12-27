@@ -1,0 +1,8 @@
+{
+  // Publishes the built files only. There is no server code: nothing runs or is stored on Cloudflare.
+  "name": "case-file-27",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist/app" },
+  "workers_dev": true,
+  "preview_urls": false,
+}
